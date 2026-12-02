@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <!-- 뷰포트 및 반응형 설정 -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>온도 의존 저항 R(T)을 고려한 전력 케이블 열평형 및 허용전류량 수치해석</title>
+  <!-- Tailwind CSS 로드 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter 및 Noto Sans KR 폰트 로드 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-[#0f172a] antialiased selection:bg-blue-100 selection:text-blue-900">
+  <!-- 상단 헤더 및 빠른 내비게이션 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#e2e8f0]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-[#005cab] border border-blue-200 mb-1">
+            <span>스마트제조실험 · 비선형 수치해석</span>
+          </div>
+          <h1 class="text-lg sm:text-xl lg:text-2xl font-extrabold tracking-tight text-[#0f172a]">
+            온도 의존 저항 R(T)을 고려한 전력 케이블 열평형 및 허용전류량 수치해석
+          </h1>
+        </div>
+        <!-- 섹션 빠른 이동 탭/버튼 -->
+        <nav aria-label="주요 섹션 이동" class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="scrollToSection('sec-simulator')" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#005cab] text-white shadow-sm hover:bg-[#004785] transition cursor-pointer">
+            시뮬레이터
+          </button>
+          <button type="button" onclick="scrollToSection('sec-methods')" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-[#334155] border border-[#e2e8f0] hover:bg-slate-200 transition cursor-pointer">
+            4가지 해법 &amp; 오차 그래프
+          </button>
+          <button type="button" onclick="scrollToSection('sec-ks-guide')" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-[#334155] border border-[#e2e8f0] hover:bg-slate-200 transition cursor-pointer">
+            KS 규격 비교 &amp; 발표 요약
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- 원클릭 시나리오 프리셋 바 -->
+    <section aria-label="시나리오 프리셋" class="bg-white rounded-2xl border border-[#e2e8f0] p-4 sm:p-5 shadow-xs">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-[#0f172a]">원클릭 공학 시나리오 프리셋</h2>
+          <p class="text-xs sm:text-sm text-[#475569]">
+            버튼을 누르면 단면적(<code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">sq</code>), 소재(<code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">Cu/Al</code>), 상한 온도(<code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">T_max</code>), 부하전류(<code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">I_load</code>) 및 초기 구간이 즉시 반영됩니다.
+          </p>
+        </div>
+        <span id="activePresetLabel" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-[#334155] border border-slate-200 self-start md:self-auto">
+          현재 조건: 사용자 지정
+        </span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <button type="button" onclick="applyPreset('pvc_normal')" class="text-left p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/70 hover:border-[#005cab] transition cursor-pointer">
+          <div class="text-xs font-bold text-[#005cab]">1. 25sq Cu PVC · 정상 운전</div>
+          <div class="text-xs text-[#334155] mt-0.5">상한 70°C · 부하 120 A (여유 확인)</div>
+        </button>
+        <button type="button" onclick="applyPreset('pvc_overload')" class="text-left p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-red-50/70 hover:border-[#d92b2b] transition cursor-pointer">
+          <div class="text-xs font-bold text-[#d92b2b]">2. 25sq Cu PVC · 과부하 위험</div>
+          <div class="text-xs text-[#334155] mt-0.5">상한 70°C · 부하 215 A (상한 초과)</div>
+        </button>
+        <button type="button" onclick="applyPreset('xlpe_transition')" class="text-left p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/70 hover:border-[#008a45] transition cursor-pointer">
+          <div class="text-xs font-bold text-[#008a45]">3. 25sq Cu XLPE · 정상 전환</div>
+          <div class="text-xs text-[#334155] mt-0.5">상한 90°C · 동일 부하 215 A 정상화</div>
+        </button>
+        <button type="button" onclick="applyPreset('al_comparison')" class="text-left p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-amber-50/70 hover:border-[#b5540a] transition cursor-pointer">
+          <div class="text-xs font-bold text-[#b5540a]">4. 25sq Al XLPE · 소재 비교</div>
+          <div class="text-xs text-[#334155] mt-0.5">상한 90°C · 부하 150 A (Cu 대비 비교)</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 섹션 1: 인터랙티브 시뮬레이터 (입력 패널 + 핵심 지표 카드 + 입출력 파일) -->
+    <section id="sec-simulator" class="scroll-mt-24 space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 좌측: 입력 파라미터 패널 (5 cols) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-xs space-y-5">
+          <div class="flex items-center justify-between border-b border-[#e2e8f0] pb-3">
+            <h2 class="text-base sm:text-lg font-bold text-[#0f172a]">케이블 및 수치해석 입력 조건</h2>
+            <button type="button" onclick="applyPreset('pvc_normal')" class="text-xs font-semibold text-[#005cab] hover:underline cursor-pointer">
+              기본값 초기화
+            </button>
+          </div>
+
+          <!-- 케이블 사양 -->
+          <div class="space-y-3.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#475569]">1) 케이블 규격 및 운전 조건</h3>
+
+            <!-- 단면적 sq -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="inputSq" class="text-sm font-semibold text-[#0f172a]">도체 단면적 sq (mm²)</label>
+                <div class="flex gap-1">
+                  <button type="button" onclick="setQuickValue('inputSq', 25)" class="px-2 py-0.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-[#334155] cursor-pointer">25</button>
+                  <button type="button" onclick="setQuickValue('inputSq', 35)" class="px-2 py-0.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-[#334155] cursor-pointer">35</button>
+                  <button type="button" onclick="setQuickValue('inputSq', 50)" class="px-2 py-0.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-[#334155] cursor-pointer">50</button>
+                  <button type="button" onclick="setQuickValue('inputSq', 70)" class="px-2 py-0.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-[#334155] cursor-pointer">70</button>
+                </div>
+              </div>
+              <input id="inputSq" type="number" step="0.5" min="1.5" max="630" value="25" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab] tabular-nums" />
+            </div>
+
+            <!-- 소재 Cu / Al & 허용 최대 온도 T_max -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inputMaterial" class="block text-sm font-semibold text-[#0f172a] mb-1.5">도체 소재</label>
+                <select id="inputMaterial" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab]">
+                  <option value="CU">구리 (Cu)</option>
+                  <option value="AL">알루미늄 (Al)</option>
+                </select>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="inputTmax" class="text-sm font-semibold text-[#0f172a]">허용 최대 온도 (°C)</label>
+                  <div class="flex gap-1">
+                    <button type="button" onclick="setQuickValue('inputTmax', 70)" class="px-1.5 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 hover:bg-slate-200 text-[#334155] cursor-pointer">70 PVC</button>
+                    <button type="button" onclick="setQuickValue('inputTmax', 90)" class="px-1.5 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 hover:bg-slate-200 text-[#334155] cursor-pointer">90 XLPE</button>
+                  </div>
+                </div>
+                <input id="inputTmax" type="number" step="1" min="30" max="150" value="70" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab] tabular-nums" />
+              </div>
+            </div>
+
+            <!-- 부하전류 I_load & 주위온도 T_amb -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inputIload" class="block text-sm font-semibold text-[#0f172a] mb-1.5">실제 부하전류 I_load (A)</label>
+                <input id="inputIload" type="number" step="1" min="0" max="2000" value="120" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab] tabular-nums" />
+              </div>
+              <div>
+                <label for="inputTamb" class="block text-sm font-semibold text-[#0f172a] mb-1.5">주위 온도 T_amb (°C)</label>
+                <input id="inputTamb" type="number" step="1" min="-20" max="60" value="25" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab] tabular-nums" />
+              </div>
+            </div>
+
+            <!-- 열전달 계수 h & 방사율 eps -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inputH" class="block text-sm font-semibold text-[#0f172a] mb-1.5">대류 계수 h (W/m²·K)</label>
+                <input id="inputH" type="number" step="0.5" min="1" max="100" value="15" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab] tabular-nums" />
+              </div>
+              <div>
+                <label for="inputEps" class="block text-sm font-semibold text-[#0f172a] mb-1.5">방사율 ε (-)</label>
+                <input id="inputEps" type="number" step="0.01" min="0.05" max="1" value="0.85" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] focus:border-[#005cab] tabular-nums" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 수치해석 초기 조건 -->
+          <div class="space-y-3 pt-3 border-t border-[#e2e8f0]">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#475569]">2) 수치해석 초기 조건 (K, %, 횟수)</h3>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label for="inputXl" class="block text-xs font-semibold text-[#334155] mb-1">xl (K)</label>
+                <input id="inputXl" type="number" step="1" value="295" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] tabular-nums" />
+              </div>
+              <div>
+                <label for="inputXu" class="block text-xs font-semibold text-[#334155] mb-1">xu (K)</label>
+                <input id="inputXu" type="number" step="1" value="380" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] tabular-nums" />
+              </div>
+              <div>
+                <label for="inputX0" class="block text-xs font-semibold text-[#334155] mb-1">x0 (K)</label>
+                <input id="inputX0" type="number" step="1" value="325" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] tabular-nums" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="inputEs" class="block text-xs font-semibold text-[#334155] mb-1">허용 상대오차 es (%)</label>
+                <input id="inputEs" type="number" step="0.0001" min="1e-9" value="0.0001" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] tabular-nums" />
+              </div>
+              <div>
+                <label for="inputMaxit" class="block text-xs font-semibold text-[#334155] mb-1">최대 반복 maxit</label>
+                <input id="inputMaxit" type="number" step="1" min="5" max="1000" value="100" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#005cab] tabular-nums" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 경고/안내 배너 -->
+          <div id="solverWarningBox" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-medium text-amber-900"></div>
+
+          <button type="button" onclick="runSimulation()" class="w-full py-3 px-4 rounded-xl bg-[#005cab] hover:bg-[#004785] text-white font-bold text-sm shadow-sm transition cursor-pointer">
+            열평형 및 허용전류 계산 실행
+          </button>
+        </div>
+
+        <!-- 우측: 핵심 결과 카드 + 수식 해설 + input.txt / output.txt (7 cols) -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- 운전 상태 판정 배너 -->
+          <div id="statusBanner" class="rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-emerald-50/80 border-emerald-200">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span id="statusBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#008a45] text-white">
+                  정상 운전 범위
+                </span>
+                <span id="statusSubtitle" class="text-xs font-semibold text-[#334155] tabular-nums"></span>
+              </div>
+              <p id="statusDesc" class="text-sm font-medium text-[#0f172a]"></p>
+            </div>
+            <div class="text-left sm:text-right shrink-0">
+              <div class="text-xs font-semibold text-[#475569]">온도 여유 (T_max − T_eq)</div>
+              <div id="kpiMargin" class="text-2xl font-extrabold text-[#008a45] tabular-nums">+0.00 °C</div>
+            </div>
+          </div>
+
+          <!-- 4개 핵심 지표 카드 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- 평형 온도 T_eq -->
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs">
+              <div class="text-xs font-semibold text-[#475569]">실제 도달 평형 온도 T_eq (기준해)</div>
+              <div id="kpiTeqC" class="text-2xl font-extrabold text-[#0f172a] mt-1 tabular-nums">0.00 °C</div>
+              <div id="kpiTeqK" class="text-xs font-medium text-[#475569] mt-0.5 tabular-nums">0.0000 K (상한 0.0 °C)</div>
+            </div>
+
+            <!-- 허용전류 R(T_max) 반영 -->
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs">
+              <div class="text-xs font-semibold text-[#475569]">허용전류 I_allow [R(T_max) 반영]</div>
+              <div id="kpiIallowRT" class="text-2xl font-extrabold text-[#005cab] mt-1 tabular-nums">0.00 A</div>
+              <div id="kpiIallowDiff" class="text-xs font-medium text-[#475569] mt-0.5 tabular-nums">상온 기준 대비 보수적 산정</div>
+            </div>
+
+            <!-- 상온 기준 허용전류 (uncorrected) -->
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs">
+              <div class="text-xs font-semibold text-[#475569]">상온 저항 기준 I_allow [R(T_amb)]</div>
+              <div id="kpiIallowRamb" class="text-2xl font-extrabold text-[#b5540a] mt-1 tabular-nums">0.00 A (uncorrected)</div>
+              <div class="text-xs font-medium text-[#475569] mt-0.5">온도 상승에 따른 저항 증가 미반영</div>
+            </div>
+
+            <!-- 도체 저항 R0 & R(T_max) -->
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs">
+              <div class="text-xs font-semibold text-[#475569]">단위 길이당 도체 저항 (Ω/m)</div>
+              <div id="kpiRtmax" class="text-xl font-extrabold text-[#0f172a] mt-1 tabular-nums">0.0000 mΩ/m @ T_max</div>
+              <div id="kpiR0" class="text-xs font-medium text-[#475569] mt-0.5 tabular-nums">R0 (20°C): 0.0000 mΩ/m</div>
+            </div>
+          </div>
+
+          <!-- 열평형 비선형 방정식 설명 박스 -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-xs space-y-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-[#0f172a]">열평형 비선형 방정식 및 허용전류 산정 원리</h3>
+            <p class="text-xs sm:text-sm text-[#334155] leading-relaxed">
+              부하 전류 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">I_load</code>가 흐를 때 발생하는 줄열과 대류·복사 방열량이 평형을 이루는 온도 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">T</code>는 다음 비선형 방정식의 근입니다.
+            </p>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 font-mono text-xs sm:text-[13px] text-[#0f172a] overflow-x-auto leading-relaxed">
+              <div>R(T) = R0 · [1 + α(T − T_ref)]</div>
+              <div>f(T) = I_load² · R(T) − [ h·A·(T − T_amb) + ε·σ·A·(T⁴ − T_amb⁴) ] = 0</div>
+              <div>I_allow [R(T_max)] = √( P_loss(T_max) / R(T_max) )</div>
+            </div>
+            <p class="text-xs text-[#475569] leading-relaxed">
+              온도가 오르면 도체 저항 <code class="font-mono">R(T)</code>이 커져 발열이 더 증가하므로, 목표 상한 온도 <code class="font-mono">T_max</code>에서의 저항 <code class="font-mono">R(T_max)</code>을 반영해 허용전류를 산정하면 상온 기준(<code class="font-mono">uncorrected</code>)보다 보수적인 안전 여유를 확보할 수 있습니다.
+            </p>
+          </div>
+
+          <!-- input.txt & output.txt 미리보기 / 복사 / 다운로드 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- input.txt -->
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-[#005cab]">input.txt</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="copyText('codeInputTxt', this)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-[#0f172a] transition cursor-pointer">
+                    복사
+                  </button>
+                  <button type="button" onclick="downloadFile('input.txt', 'codeInputTxt')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-[#005cab] transition cursor-pointer">
+                    저장
+                  </button>
+                </div>
+              </div>
+              <pre id="codeInputTxt" class="flex-1 rounded-xl bg-slate-50 border border-slate-200 p-3 font-mono text-xs text-[#0f172a] overflow-x-auto whitespace-pre tabular-nums"></pre>
+            </div>
+
+            <!-- output.txt -->
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-[#008a45]">output.txt</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="copyText('codeOutputTxt', this)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-[#0f172a] transition cursor-pointer">
+                    복사
+                  </button>
+                  <button type="button" onclick="downloadFile('output.txt', 'codeOutputTxt')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-[#008a45] transition cursor-pointer">
+                    저장
+                  </button>
+                </div>
+              </div>
+              <pre id="codeOutputTxt" class="flex-1 rounded-xl bg-slate-50 border border-slate-200 p-3 font-mono text-xs text-[#0f172a] overflow-x-auto whitespace-pre tabular-nums max-h-64"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 섹션 2: 4가지 수치해석 기법 비교표 및 수렴 오차 그래프 -->
+    <section id="sec-methods" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e2e8f0] p-5 sm:p-6 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-[#0f172a]">4가지 수치해석 기법 수렴 결과 비교</h2>
+            <p class="text-xs sm:text-sm text-[#475569]">
+              고정밀 기준해(<code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">fzero</code> 방식) 대비 각 기법의 추정 평형 온도, 반복 횟수, 최종 근사 상대오차(<code class="font-mono">ε_a</code>) 및 참 상대오차(<code class="font-mono">ε_t</code>)를 비교합니다.
+            </p>
+          </div>
+          <div id="refRootBadge" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 text-[#0f172a] border border-slate-200 tabular-nums shrink-0">
+            기준해 T_true: 0.0000 K
+          </div>
+        </div>
+
+        <!-- 비교 테이블 -->
+        <div class="overflow-x-auto rounded-xl border border-[#e2e8f0]">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+            <thead>
+              <tr class="bg-slate-100/90 text-[#0f172a] border-b border-[#e2e8f0]">
+                <th class="py-3 px-3.5 font-bold">수치해석 기법</th>
+                <th class="py-3 px-3.5 font-bold">추정 온도 (K)</th>
+                <th class="py-3 px-3.5 font-bold">추정 온도 (°C)</th>
+                <th class="py-3 px-3.5 font-bold">반복 횟수</th>
+                <th class="py-3 px-3.5 font-bold">최종 ε_a (%)</th>
+                <th class="py-3 px-3.5 font-bold">최종 ε_t (%)</th>
+                <th class="py-3 px-3.5 font-bold">상태</th>
+              </tr>
+            </thead>
+            <tbody id="methodsTableBody" class="divide-y divide-[#e2e8f0]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 로그 스케일(semilogy) 수렴 오차 그래프 2종 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Figure 1: 근사 상대오차 ea (%) -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-[#0f172a]">Figure 1. 근사 상대오차 ε_a (%) 수렴 추이</h3>
+              <p class="text-xs text-[#475569]">반복에 따른 연이은 근 추정값 간 상대변화율 (로그 스케일)</p>
+            </div>
+          </div>
+          <div class="relative w-full h-72 sm:h-80 rounded-xl bg-white border border-slate-200 overflow-hidden">
+            <canvas id="canvasEa" class="w-full h-full block"></canvas>
+            <div id="tooltipEa" class="pointer-events-none hidden absolute z-10 px-2.5 py-1.5 rounded-lg bg-[#0f172a] text-white text-[11px] font-medium shadow-md tabular-nums"></div>
+          </div>
+          <div id="legendEa" class="flex flex-wrap gap-3 text-xs font-semibold text-[#334155]"></div>
+        </div>
+
+        <!-- Figure 2: 참 상대오차 et (%) -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-[#0f172a]">Figure 2. 참 상대오차 ε_t (%) 수렴 추이</h3>
+              <p class="text-xs text-[#475569]">기준해(T_true) 대비 각 반복 단계의 실제 오차율 (로그 스케일)</p>
+            </div>
+          </div>
+          <div class="relative w-full h-72 sm:h-80 rounded-xl bg-white border border-slate-200 overflow-hidden">
+            <canvas id="canvasEt" class="w-full h-full block"></canvas>
+            <div id="tooltipEt" class="pointer-events-none hidden absolute z-10 px-2.5 py-1.5 rounded-lg bg-[#0f172a] text-white text-[11px] font-medium shadow-md tabular-nums"></div>
+          </div>
+          <div id="legendEt" class="flex flex-wrap gap-3 text-xs font-semibold text-[#334155]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 섹션 3: KS C IEC 60364-5-52 규격 비교 & 공학적 고찰 / 발표 요약 -->
+    <section id="sec-ks-guide" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e2e8f0] p-5 sm:p-6 shadow-xs space-y-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-[#0f172a]">KS C IEC 60364-5-52 규격 대조 및 모델 차이 고찰</h2>
+          <p class="text-xs sm:text-sm text-[#475569] mt-1">
+            KS C IEC 60364-5-52는 저압 배선설비의 절연 등급(PVC 70°C, XLPE 90°C) 및 포설 조건에 따른 허용전류 기준을 제공합니다. 행을 클릭하면 해당 규격 조건을 시뮬레이터에 바로 불러올 수 있습니다.
+          </p>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#e2e8f0]">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+            <thead>
+              <tr class="bg-slate-100/90 text-[#0f172a] border-b border-[#e2e8f0]">
+                <th class="py-3 px-3.5 font-bold">규격 케이스</th>
+                <th class="py-3 px-3.5 font-bold">단면적 / 소재</th>
+                <th class="py-3 px-3.5 font-bold">절연 / 상한</th>
+                <th class="py-3 px-3.5 font-bold">KS/IEC 참고치</th>
+                <th class="py-3 px-3.5 font-bold">현재 모델 I_allow [R(T_max)]</th>
+                <th class="py-3 px-3.5 font-bold">불러오기</th>
+              </tr>
+            </thead>
+            <tbody id="ksTableBody" class="divide-y divide-[#e2e8f0]"></tbody>
+          </table>
+        </div>
+
+        <!-- 공학적 의의 및 보고서·발표 핵심 포인트 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+            <div class="text-xs font-extrabold text-[#005cab]">1. R(T) 반영의 공학적 의의</div>
+            <p class="text-xs text-[#334155] leading-relaxed">
+              온도 상승 시 도체 저항 증가로 줄열(<code class="font-mono">I²R(T)</code>)이 커지는 열적 악순환을 고려해 <code class="font-mono">R(T_max)</code> 기준으로 허용전류를 산정하면, 상온 기준(<code class="font-mono">uncorrected</code>)보다 보수적으로 과열·화재 여유를 확보할 수 있습니다.
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+            <div class="text-xs font-extrabold text-[#008a45]">2. 모델과 규격표의 차이 원인</div>
+            <p class="text-xs text-[#334155] leading-relaxed">
+              본 모델은 자유 대류·복사와 단일 외경 가정을 사용하므로, 전선관(B1) 내 열저항, 다심/다회로 집합 보정계수, 주위온도 조건이 복합 반영된 KS/IEC 표 값보다 방열이 유리하게 계산될 수 있습니다.
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+            <div class="text-xs font-extrabold text-[#b5540a]">3. 발표 핵심 메시지</div>
+            <p class="text-xs text-[#334155] leading-relaxed">
+              부하 전류 <code class="font-mono">I_load</code>에서 실제 도달 평형 온도 <code class="font-mono">T_eq</code>를 4가지 수치해석 기법과 기준해로 검증하고, PVC(70°C) 과부하 조건이 XLPE(90°C) 전환 시 안전 영역으로 바뀌는 과정을 정량 비교했습니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 복사 완료 토스트 알림 -->
+  <div id="toastMsg" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-[#0f172a] text-white text-xs sm:text-sm font-semibold shadow-lg">
+    클립보드에 복사되었습니다.
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 물리 상수 및 수치해석 기법 색상 정의 (밝은 배경 고대비 팔레트)
+    // =========================================================================
+    const SIGMA = 5.67e-8;          // 슈테판-볼츠만 상수 W/(m^2*K^4)
+    const T_REF_C = 20.0;           // 저항 기준 온도 (°C)
+    const T_INS_M = 0.0025;         // 피복 두께 가정 (m)
+
+    const MATERIALS = {
+      CU: {
+        id: 'CU',
+        name: 'Copper (Cu)',
+        labelKo: '구리 (Cu)',
+        rho0: 1.724e-8,         // ohm*m @ 20°C
+        alpha: 0.00393          // 1/K
+      },
+      AL: {
+        id: 'AL',
+        name: 'Aluminum (Al)',
+        labelKo: '알루미늄 (Al)',
+        rho0: 2.826e-8,         // ohm*m @ 20°C
+        alpha: 0.00403          // 1/K
+      }
+    };
+
+    const METHOD_STYLES = [
+      { key: 'bis', name: 'Bisection',     color: '#005cab', marker: 'circle', dash: [] },
+      { key: 'fp',  name: 'FalsePosition', color: '#d92b2b', marker: 'square', dash: [] },
+      { key: 'fpi', name: 'FixedPoint',    color: '#008a45', marker: 'triangle', dash: [6, 4] },
+      { key: 'nr',  name: 'NewtonRaphson', color: '#b5540a', marker: 'diamond', dash: [] }
+    ];
+
+    // KS C IEC 60364-5-52 벤치마크 케이스
+    const KS_BENCHMARKS = [
+      {
+        label: 'Case 1 (25sq PVC)',
+        sq: 25, mat: 'CU', tmaxC: 70, iload: 120,
+        xl: 295, xu: 375, x0: 325, es: 0.0001, maxit: 100,
+        ksRefText: '101 A (B1 3선) / 96 A (C)'
+      },
+      {
+        label: 'Case 2 (35sq XLPE)',
+        sq: 35, mat: 'CU', tmaxC: 90, iload: 144,
+        xl: 295, xu: 395, x0: 340, es: 0.0001, maxit: 100,
+        ksRefText: '144 A (B1 3선)'
+      },
+      {
+        label: 'Case 3 (50sq XLPE)',
+        sq: 50, mat: 'CU', tmaxC: 90, iload: 175,
+        xl: 295, xu: 395, x0: 340, es: 0.0001, maxit: 100,
+        ksRefText: '175 A (B1 3선)'
+      },
+      {
+        label: 'Case 4 (70sq XLPE)',
+        sq: 70, mat: 'CU', tmaxC: 90, iload: 222,
+        xl: 295, xu: 395, x0: 340, es: 0.0001, maxit: 100,
+        ksRefText: '222 A (B1 3선)'
+      }
+    ];
+
+    // 최신 시뮬레이션 결과 보관(리사이즈 및 마우스 호버 차트 렌더용)
+    let lastSimResult = null;
+
+    // =========================================================================
+    // 2. 수치해석 솔버 구현 (이분법, 가위치법, 고정점 반복법, Newton-Raphson, fzero 스타일 기준해)
+    // =========================================================================
+    function solveReferenceRoot(f, xl, xu, x0) {
+      // 구간 내 부호 변화가 있으면 이분법+할선법 하이브리드로 고정밀 기준해 산출
+      if (Number.isFinite(xl) && Number.isFinite(xu) && xu > xl) {
+        let a = xl, b = xu;
+        let fa = f(a), fb = f(b);
+        if (fa === 0) return a;
+        if (fb === 0) return b;
+        if (fa * fb < 0) {
+          for (let i = 0; i < 90; i++) {
+            const mid = 0.5 * (a + b);
+            const fmid = f(mid);
+            if (fmid === 0 || Math.abs(b - a) < 1e-13) return mid;
+            if (fa * fmid < 0) {
+              b = mid;
+              fb = fmid;
+            } else {
+              a = mid;
+              fa = fmid;
+            }
+          }
+          return 0.5 * (a + b);
+        }
+      }
+      // 폴백: x0 주변 스캔 또는 뉴턴 수렴
+      let cur = Number.isFinite(x0) ? x0 : 330;
+      for (let i = 0; i < 80; i++) {
+        const val = f(cur);
+        const h = 1e-6;
+        const dfVal = (f(cur + h) - f(cur - h)) / (2 * h);
+        if (!Number.isFinite(dfVal) || Math.abs(dfVal) < 1e-16) break;
+        const next = cur - val / dfVal;
+        if (!Number.isFinite(next)) break;
+        if (Math.abs(next - cur) < 1e-13) return next;
+        cur = next;
+      }
+      return cur;
+    }
+
+    function runBisection(f, xl, xu, es, maxit, xTrue) {
+      let a = xl, b = xu;
+      let xr = xl, ea = 100, iter = 0;
+      const eaHist = [], etHist = [];
+      let status = '수렴';
+
+      if (f(a) * f(b) > 0) {
+        return { method: 'Bisection', root: NaN, iter: 0, ea: NaN, et: NaN, eaHist: [], etHist: [], status: '구간 부호 동일' };
+      }
+
+      while (iter < maxit && ea > es) {
+        const xrOld = xr;
+        xr = 0.5 * (a + b);
+        iter += 1;
+        if (xr !== 0) {
+          ea = Math.abs((xr - xrOld) / xr) * 100;
+        }
+        const et = xTrue !== 0 ? Math.abs((xTrue - xr) / xTrue) * 100 : 0;
+        eaHist.push(Math.max(ea, 1e-15));
+        etHist.push(Math.max(et, 1e-15));
+
+        const test = f(a) * f(xr);
+        if (test < 0) {
+          b = xr;
+        } else if (test > 0) {
+          a = xr;
+        } else {
+          ea = 0;
+        }
+      }
+      if (ea > es && iter >= maxit) status = '최대 반복 도달';
+      return {
+        method: 'Bisection',
+        root: xr,
+        iter,
+        ea: eaHist.length ? eaHist[eaHist.length - 1] : 100,
+        et: etHist.length ? etHist[etHist.length - 1] : 100,
+        eaHist,
+        etHist,
+        status
+      };
+    }
+
+    function runFalsePosition(f, xl, xu, es, maxit, xTrue) {
+      let a = xl, b = xu;
+      let xr = xl, ea = 100, iter = 0;
+      const eaHist = [], etHist = [];
+      let status = '수렴';
+
+      if (f(a) * f(b) > 0) {
+        return { method: 'FalsePosition', root: NaN, iter: 0, ea: NaN, et: NaN, eaHist: [], etHist: [], status: '구간 부호 동일' };
+      }
+
+      while (iter < maxit && ea > es) {
+        const xrOld = xr;
+        const fa = f(a), fb = f(b);
+        const denom = fa - fb;
+        if (!Number.isFinite(denom) || Math.abs(denom) < 1e-24) {
+          status = '분모 0 근접';
+          break;
+        }
+        xr = b - fb * (a - b) / denom;
+        iter += 1;
+        if (!Number.isFinite(xr)) {
+          status = '발산';
+          break;
+        }
+        if (xr !== 0) {
+          ea = Math.abs((xr - xrOld) / xr) * 100;
+        }
+        const et = xTrue !== 0 ? Math.abs((xTrue - xr) / xTrue) * 100 : 0;
+        eaHist.push(Math.max(ea, 1e-15));
+        etHist.push(Math.max(et, 1e-15));
+
+        const test = f(a) * f(xr);
+        if (test < 0) {
+          b = xr;
+        } else if (test > 0) {
+          a = xr;
+        } else {
+          ea = 0;
+        }
+      }
+      if (ea > es && iter >= maxit && status === '수렴') status = '최대 반복 도달';
+      return {
+        method: 'FalsePosition',
+        root: xr,
+        iter,
+        ea: eaHist.length ? eaHist[eaHist.length - 1] : 100,
+        et: etHist.length ? etHist[etHist.length - 1] : 100,
+        eaHist,
+        etHist,
+        status
+      };
+    }
+
+    function runFixedPoint(g, x0, es, maxit, xTrue) {
+      let xr = x0, ea = 100, iter = 0;
+      const eaHist = [], etHist = [];
+      let status = '수렴';
+
+      while (iter < maxit && ea > es && Number.isFinite(xr)) {
+        const xrOld = xr;
+        xr = g(xrOld);
+        iter += 1;
+        if (!Number.isFinite(xr) || Math.abs(xr) > 1e8) {
+          status = '발산/범위초과';
+          break;
+        }
+        if (xr !== 0) {
+          ea = Math.abs((xr - xrOld) / xr) * 100;
+        }
+        const et = xTrue !== 0 ? Math.abs((xTrue - xr) / xTrue) * 100 : 0;
+        eaHist.push(Math.max(ea, 1e-15));
+        etHist.push(Math.max(et, 1e-15));
+      }
+      if (ea > es && iter >= maxit && status === '수렴') status = '최대 반복 도달';
+      return {
+        method: 'FixedPoint',
+        root: xr,
+        iter,
+        ea: eaHist.length ? eaHist[eaHist.length - 1] : 100,
+        et: etHist.length ? etHist[etHist.length - 1] : 100,
+        eaHist,
+        etHist,
+        status
+      };
+    }
+
+    function runNewtonRaphson(f, df, x0, es, maxit, xTrue) {
+      let xr = x0, ea = 100, iter = 0;
+      const eaHist = [], etHist = [];
+      let status = '수렴';
+
+      while (iter < maxit && ea > es && Number.isFinite(xr)) {
+        const dfx = df(xr);
+        if (!Number.isFinite(dfx) || Math.abs(dfx) < 1e-24) {
+          status = '도함수 0 근접';
+          break;
+        }
+        const xrOld = xr;
+        xr = xrOld - f(xrOld) / dfx;
+        iter += 1;
+        if (!Number.isFinite(xr) || Math.abs(xr) > 1e8) {
+          status = '발산/범위초과';
+          break;
+        }
+        if (xr !== 0) {
+          ea = Math.abs((xr - xrOld) / xr) * 100;
+        }
+        const et = xTrue !== 0 ? Math.abs((xTrue - xr) / xTrue) * 100 : 0;
+        eaHist.push(Math.max(ea, 1e-15));
+        etHist.push(Math.max(et, 1e-15));
+      }
+      if (ea > es && iter >= maxit && status === '수렴') status = '최대 반복 도달';
+      return {
+        method: 'NewtonRaphson',
+        root: xr,
+        iter,
+        ea: eaHist.length ? eaHist[eaHist.length - 1] : 100,
+        et: etHist.length ? etHist[etHist.length - 1] : 100,
+        eaHist,
+        etHist,
+        status
+      };
+    }
+
+    // =========================================================================
+    // 3. 케이블 열평형 핵심 계산 함수
+    // =========================================================================
+    function computeCableModel(cfg) {
+      const mat = MATERIALS[cfg.mat] || MATERIALS.CU;
+      const T_amb = cfg.tAmbC + 273.15;
+      const T_max = cfg.tMaxC + 273.15;
+      const T_ref = T_REF_C + 273.15;
+
+      const A_cond = cfg.sq * 1e-6;
+      const R0 = mat.rho0 / A_cond;
+      const r_cond = Math.sqrt(A_cond / Math.PI);
+      const A_surf = Math.PI * (2 * r_cond + 2 * T_INS_M);
+
+      const R_T = (T) => R0 * (1 + mat.alpha * (T - T_ref));
+      const P_loss = (T) => cfg.h * A_surf * (T - T_amb) + cfg.eps * SIGMA * A_surf * (Math.pow(T, 4) - Math.pow(T_amb, 4));
+
+      const I_allow_RT = Math.sqrt(Math.max(0, P_loss(T_max)) / R_T(T_max));
+      const I_allow_Ramb = Math.sqrt(Math.max(0, P_loss(T_max)) / R_T(T_amb));
+
+      const I_load = cfg.iLoad;
+      const f = (T) => (I_load * I_load) * R_T(T) - P_loss(T);
+      const df = (T) => (I_load * I_load) * R0 * mat.alpha - cfg.h * A_surf - 4 * cfg.eps * SIGMA * A_surf * Math.pow(T, 3);
+      const g = (T) => ((I_load * I_load) * R_T(T) - cfg.eps * SIGMA * A_surf * (Math.pow(T, 4) - Math.pow(T_amb, 4)) + cfg.h * A_surf * T_amb) / (cfg.h * A_surf);
+
+      const tTrue = solveReferenceRoot(f, cfg.xl, cfg.xu, cfg.x0);
+
+      const bis = runBisection(f, cfg.xl, cfg.xu, cfg.es, cfg.maxit, tTrue);
+      const fp  = runFalsePosition(f, cfg.xl, cfg.xu, cfg.es, cfg.maxit, tTrue);
+      const fpi = runFixedPoint(g, cfg.x0, cfg.es, cfg.maxit, tTrue);
+      const nr  = runNewtonRaphson(f, df, cfg.x0, cfg.es, cfg.maxit, tTrue);
+
+      return {
+        mat,
+        T_amb,
+        T_max,
+        R0,
+        R_Tmax: R_T(T_max),
+        R_Tamb: R_T(T_amb),
+        A_surf,
+        I_allow_RT,
+        I_allow_Ramb,
+        tTrue,
+        tEqC: tTrue - 273.15,
+        marginC: cfg.tMaxC - (tTrue - 273.15),
+        methods: [bis, fp, fpi, nr],
+        byKey: { bis, fp, fpi, nr }
+      };
+    }
+
+    // =========================================================================
+    // 4. UI 읽기 / 프리셋 적용 / 화면 렌더링
+    // =========================================================================
+    function readInputConfig() {
+      const sq = Math.max(0.5, Number(document.getElementById('inputSq').value) || 25);
+      const mat = document.getElementById('inputMaterial').value || 'CU';
+      const tMaxC = Number(document.getElementById('inputTmax').value);
+      const iLoad = Math.max(0, Number(document.getElementById('inputIload').value) || 0);
+      const tAmbC = Number(document.getElementById('inputTamb').value);
+      const h = Math.max(0.1, Number(document.getElementById('inputH').value) || 15);
+      const eps = Math.min(1, Math.max(0.01, Number(document.getElementById('inputEps').value) || 0.85));
+
+      const xl = Number(document.getElementById('inputXl').value) || 295;
+      const xu = Number(document.getElementById('inputXu').value) || 380;
+      const x0 = Number(document.getElementById('inputX0').value) || 325;
+      const es = Math.max(1e-10, Number(document.getElementById('inputEs').value) || 0.0001);
+      const maxit = Math.min(2000, Math.max(1, Math.round(Number(document.getElementById('inputMaxit').value) || 100)));
+
+      return {
+        sq,
+        mat,
+        tMaxC: Number.isFinite(tMaxC) ? tMaxC : 70,
+        iLoad,
+        tAmbC: Number.isFinite(tAmbC) ? tAmbC : 25,
+        h,
+        eps,
+        xl,
+        xu,
+        x0,
+        es,
+        maxit
+      };
+    }
+
+    function applyPreset(presetId) {
+      const presets = {
+        pvc_normal: {
+          label: '1. 25sq Cu PVC · 정상 운전 (120 A)',
+          sq: 25, mat: 'CU', tMaxC: 70, iLoad: 120, tAmbC: 25, h: 15, eps: 0.85,
+          xl: 295, xu: 375, x0: 325, es: 0.0001, maxit: 100
+        },
+        pvc_overload: {
+          label: '2. 25sq Cu PVC · 과부하 위험 (215 A)',
+          sq: 25, mat: 'CU', tMaxC: 70, iLoad: 215, tAmbC: 25, h: 15, eps: 0.85,
+          xl: 295, xu: 390, x0: 345, es: 0.0001, maxit: 100
+        },
+        xlpe_transition: {
+          label: '3. 25sq Cu XLPE · 정상 전환 (215 A)',
+          sq: 25, mat: 'CU', tMaxC: 90, iLoad: 215, tAmbC: 25, h: 15, eps: 0.85,
+          xl: 295, xu: 395, x0: 345, es: 0.0001, maxit: 100
+        },
+        al_comparison: {
+          label: '4. 25sq Al XLPE · 소재 비교 (150 A)',
+          sq: 25, mat: 'AL', tMaxC: 90, iLoad: 150, tAmbC: 25, h: 15, eps: 0.85,
+          xl: 295, xu: 400, x0: 340, es: 0.0001, maxit: 100
+        }
+      };
+
+      const p = presets[presetId];
+      if (!p) return;
+
+      document.getElementById('inputSq').value = p.sq;
+      document.getElementById('inputMaterial').value = p.mat;
+      document.getElementById('inputTmax').value = p.tMaxC;
+      document.getElementById('inputIload').value = p.iLoad;
+      document.getElementById('inputTamb').value = p.tAmbC;
+      document.getElementById('inputH').value = p.h;
+      document.getElementById('inputEps').value = p.eps;
+      document.getElementById('inputXl').value = p.xl;
+      document.getElementById('inputXu').value = p.xu;
+      document.getElementById('inputX0').value = p.x0;
+      document.getElementById('inputEs').value = p.es;
+      document.getElementById('inputMaxit').value = p.maxit;
+      document.getElementById('activePresetLabel').textContent = `현재 조건: ${p.label}`;
+
+      runSimulation();
+    }
+
+    function setQuickValue(elementId, val) {
+      document.getElementById(elementId).value = val;
+      document.getElementById('activePresetLabel').textContent = '현재 조건: 사용자 지정';
+      runSimulation();
+    }
+
+    function runSimulation() {
+      const cfg = readInputConfig();
+      const res = computeCableModel(cfg);
+      lastSimResult = { cfg, res };
+
+      // 구간 검증 경고
+      const warnBox = document.getElementById('solverWarningBox');
+      if (cfg.xu <= cfg.xl) {
+        warnBox.textContent = '주의: xu(구간 상한)가 xl(구간 하한)보다 커야 구간법 탐색이 정상 작동합니다.';
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+
+      // 1) 상태 배너 갱신
+      const isOverheat = res.marginC < 0;
+      const banner = document.getElementById('statusBanner');
+      const badge = document.getElementById('statusBadge');
+      const sub = document.getElementById('statusSubtitle');
+      const desc = document.getElementById('statusDesc');
+      const kpiMargin = document.getElementById('kpiMargin');
+
+      if (isOverheat) {
+        banner.className = 'rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-red-50/85 border-red-200';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#d92b2b] text-white';
+        badge.textContent = '허용 상한 초과 (과부하 위험)';
+        kpiMargin.className = 'text-2xl font-extrabold text-[#d92b2b] tabular-nums';
+        desc.textContent = `부하 전류 ${cfg.iLoad.toFixed(1)} A 인가 시 평형 온도(${res.tEqC.toFixed(2)} °C)가 피복 한계(${cfg.tMaxC.toFixed(1)} °C)를 초과합니다.`;
+      } else {
+        banner.className = 'rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-emerald-50/85 border-emerald-200';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#008a45] text-white';
+        badge.textContent = '정상 운전 범위';
+        kpiMargin.className = 'text-2xl font-extrabold text-[#008a45] tabular-nums';
+        desc.textContent = `부하 전류 ${cfg.iLoad.toFixed(1)} A 인가 시 평형 온도(${res.tEqC.toFixed(2)} °C)가 허용 상한(${cfg.tMaxC.toFixed(1)} °C) 이내로 유지됩니다.`;
+      }
+
+      sub.textContent = `${cfg.sq} mm² · ${res.mat.labelKo} · 부하 ${cfg.iLoad.toFixed(1)} A / 허용 ${res.I_allow_RT.toFixed(1)} A`;
+      const signMargin = res.marginC >= 0 ? '+' : '';
+      kpiMargin.textContent = `${signMargin}${res.marginC.toFixed(2)} °C`;
+
+      // 2) KPI 카드 갱신
+      document.getElementById('kpiTeqC').textContent = `${res.tEqC.toFixed(2)} °C`;
+      document.getElementById('kpiTeqK').textContent = `${res.tTrue.toFixed(4)} K (상한 ${cfg.tMaxC.toFixed(1)} °C)`;
+
+      document.getElementById('kpiIallowRT').textContent = `${res.I_allow_RT.toFixed(2)} A`;
+      const diffA = res.I_allow_Ramb - res.I_allow_RT;
+      document.getElementById('kpiIallowDiff').textContent = `상온 기준보다 ${diffA.toFixed(2)} A 보수적 산정`;
+
+      document.getElementById('kpiIallowRamb').textContent = `${res.I_allow_Ramb.toFixed(2)} A (uncorrected)`;
+      document.getElementById('kpiRtmax').textContent = `${(res.R_Tmax * 1000).toFixed(4)} mΩ/m @ ${cfg.tMaxC.toFixed(0)}°C`;
+      document.getElementById('kpiR0').textContent = `R0 (20°C): ${(res.R0 * 1000).toFixed(4)} mΩ/m`;
+
+      // 3) 4가지 기법 테이블 갱신
+      document.getElementById('refRootBadge').textContent = `기준해 T_true: ${res.tTrue.toFixed(4)} K (${res.tEqC.toFixed(2)} °C)`;
+      renderMethodsTable(res.methods);
+
+      // 4) input.txt 및 output.txt 갱신
+      renderIoFiles(cfg, res);
+
+      // 5) KS 규격 비교표 갱신
+      renderKsTable(cfg);
+
+      // 6) 그래프 렌더
+      drawConvergenceCharts(res.methods);
+    }
+
+    function renderMethodsTable(methods) {
+      const tbody = document.getElementById('methodsTableBody');
+      tbody.innerHTML = '';
+
+      methods.forEach((m, idx) => {
+        const style = METHOD_STYLES[idx];
+        const isFiniteRoot = Number.isFinite(m.root);
+        const tempC = isFiniteRoot ? (m.root - 273.15).toFixed(2) : '-';
+        const tempK = isFiniteRoot ? m.root.toFixed(4) : '-';
+        const eaStr = Number.isFinite(m.ea) ? m.ea.toExponential(4) : '-';
+        const etStr = Number.isFinite(m.et) ? m.et.toExponential(4) : '-';
+
+        const statusBadgeClass = m.status === '수렴'
+          ? 'bg-emerald-50 text-[#008a45] border border-emerald-200'
+          : 'bg-amber-50 text-[#b5540a] border border-amber-200';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-3.5 font-bold text-[#0f172a]">
+            <span class="inline-flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${style.color}"></span>
+              <span>${m.method}</span>
+            </span>
+          </td>
+          <td class="py-3 px-3.5 font-medium text-[#0f172a]">${tempK}</td>
+          <td class="py-3 px-3.5 font-medium text-[#0f172a]">${tempC}</td>
+          <td class="py-3 px-3.5 font-semibold text-[#334155]">${m.iter}</td>
+          <td class="py-3 px-3.5 font-mono text-xs text-[#334155]">${eaStr}</td>
+          <td class="py-3 px-3.5 font-mono text-xs text-[#334155]">${etStr}</td>
+          <td class="py-3 px-3.5">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadgeClass}">
+              ${m.status}
+            </span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderIoFiles(cfg, res) {
+      const line1 = `${cfg.xl.toFixed(1)} ${cfg.xu.toFixed(1)} ${cfg.x0.toFixed(1)} ${cfg.es} ${cfg.maxit}`;
+      const line2 = `${cfg.sq.toFixed(1)} ${cfg.mat} ${cfg.tMaxC.toFixed(1)}`;
+      const line3 = `${cfg.iLoad.toFixed(1)}`;
+      document.getElementById('codeInputTxt').textContent = `${line1}\n${line2}\n${line3}`;
+
+      const headerLines = [
+        `Material               : ${res.mat.name}`,
+        `Cross-Section (sq)     : ${cfg.sq.toFixed(2)} mm^2`,
+        `Applied Load Current   : ${cfg.iLoad.toFixed(2)} A`,
+        `Allowable I w/ R(Tmax) : ${res.I_allow_RT.toFixed(2)} A`,
+        `Allowable I w/ R(Tamb) : ${res.I_allow_Ramb.toFixed(2)} A (uncorrected)`,
+        `Max Allowable Temp     : ${cfg.tMaxC.toFixed(2)} degC`,
+        `Eq. Temp (fzero)       : ${res.tTrue.toFixed(4)} K (${res.tEqC.toFixed(2)} degC)`,
+        `Temp Margin (Tmax-Teq) : ${res.marginC >= 0 ? '+' : ''}${res.marginC.toFixed(2)} degC`,
+        '',
+        'Method          |   Temp (K) |   Temp (C) |   Iter |        ea (%) |        et (%)',
+        '-'.repeat(84)
+      ];
+
+      const rowLines = res.methods.map((m) => {
+        const nameCol = m.method.padEnd(15, ' ');
+        const kCol = (Number.isFinite(m.root) ? m.root.toFixed(4) : 'NaN').padStart(10, ' ');
+        const cCol = (Number.isFinite(m.root) ? (m.root - 273.15).toFixed(2) : 'NaN').padStart(10, ' ');
+        const itCol = String(m.iter).padStart(6, ' ');
+        const eaCol = (Number.isFinite(m.ea) ? m.ea.toExponential(4) : 'NaN').padStart(13, ' ');
+        const etCol = (Number.isFinite(m.et) ? m.et.toExponential(4) : 'NaN').padStart(13, ' ');
+        return `${nameCol} | ${kCol} | ${cCol} | ${itCol} | ${eaCol} | ${etCol}`;
+      });
+
+      document.getElementById('codeOutputTxt').textContent = [...headerLines, ...rowLines].join('\n');
+    }
+
+    function renderKsTable(currentCfg) {
+      const tbody = document.getElementById('ksTableBody');
+      tbody.innerHTML = '';
+
+      KS_BENCHMARKS.forEach((b, i) => {
+        const benchRes = computeCableModel({
+          sq: b.sq,
+          mat: b.mat,
+          tMaxC: b.tmaxC,
+          iLoad: b.iload,
+          tAmbC: currentCfg.tAmbC,
+          h: currentCfg.h,
+          eps: currentCfg.eps,
+          xl: b.xl,
+          xu: b.xu,
+          x0: b.x0,
+          es: b.es,
+          maxit: b.maxit
+        });
+
+        const insType = b.tmaxC >= 90 ? 'XLPE (90°C)' : 'PVC (70°C)';
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-blue-50/40 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-3.5 font-bold text-[#0f172a]">${b.label}</td>
+          <td class="py-3 px-3.5 font-medium text-[#334155]">${b.sq} mm² · ${MATERIALS[b.mat].labelKo}</td>
+          <td class="py-3 px-3.5 font-medium text-[#334155]">${insType}</td>
+          <td class="py-3 px-3.5 font-semibold text-[#0f172a]">${b.ksRefText}</td>
+          <td class="py-3 px-3.5 font-bold text-[#005cab]">${benchRes.I_allow_RT.toFixed(1)} A</td>
+          <td class="py-3 px-3.5">
+            <button type="button" onclick="loadKsCase(${i})" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-[#005cab] border border-blue-200 transition cursor-pointer">
+              조건 적용
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function loadKsCase(idx) {
+      const b = KS_BENCHMARKS[idx];
+      if (!b) return;
+      document.getElementById('inputSq').value = b.sq;
+      document.getElementById('inputMaterial').value = b.mat;
+      document.getElementById('inputTmax').value = b.tmaxC;
+      document.getElementById('inputIload').value = b.iload;
+      document.getElementById('inputXl').value = b.xl;
+      document.getElementById('inputXu').value = b.xu;
+      document.getElementById('inputX0').value = b.x0;
+      document.getElementById('inputEs').value = b.es;
+      document.getElementById('inputMaxit').value = b.maxit;
+      document.getElementById('activePresetLabel').textContent = `현재 조건: ${b.label}`;
+      runSimulation();
+      scrollToSection('sec-simulator');
+    }
+
+    // =========================================================================
+    // 5. 반응형 고대비 로그 스케일(semilogy) 캔버스 그래프 렌더러
+    // =========================================================================
+    function drawConvergenceCharts(methods) {
+      renderSingleSemilogyChart('canvasEa', 'tooltipEa', 'legendEa', methods, 'eaHist', 'ε_a (%)');
+      renderSingleSemilogyChart('canvasEt', 'tooltipEt', 'legendEt', methods, 'etHist', 'ε_t (%)');
+    }
+
+    function renderSingleSemilogyChart(canvasId, tooltipId, legendId, methods, histKey, yLabel) {
+      const canvas = document.getElementById(canvasId);
+      const tooltip = document.getElementById(tooltipId);
+      const legendEl = document.getElementById(legendId);
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(280, rect.width);
+      const height = Math.max(220, rect.height);
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // 밝은 배경 채우기
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      // 최대 반복 횟수 및 로그 y 범위 결정
+      let maxIter = 1;
+      let minVal = 1e-12;
+      let maxVal = 100;
+
+      const seriesList = methods.map((m, idx) => {
+        const raw = Array.isArray(m[histKey]) ? m[histKey] : [];
+        const pts = raw
+          .map((v, i) => ({ iter: i + 1, val: Number.isFinite(v) && v > 0 ? v : 1e-14 }))
+          .filter((p) => Number.isFinite(p.val));
+        if (pts.length > maxIter) maxIter = pts.length;
+        pts.forEach((p) => {
+          if (p.val > maxVal) maxVal = p.val;
+          if (p.val < minVal) minVal = p.val;
+        });
+        return {
+          ...METHOD_STYLES[idx],
+          pts
+        };
+      });
+
+      const logMax = Math.ceil(Math.log10(Math.max(100, maxVal)));
+      const logMin = Math.max(-14, Math.floor(Math.log10(Math.max(1e-14, minVal))));
+
+      const padLeft = 54;
+      const padRight = 18;
+      const padTop = 16;
+      const padBottom = 38;
+      const plotW = Math.max(60, width - padLeft - padRight);
+      const plotH = Math.max(60, height - padTop - padBottom);
+
+      const xToPx = (iterVal) => {
+        if (maxIter <= 1) return padLeft + plotW * 0.5;
+        return padLeft + ((iterVal - 1) / (maxIter - 1)) * plotW;
+      };
+
+      const yToPx = (val) => {
+        const clamped = Math.min(Math.pow(10, logMax), Math.max(Math.pow(10, logMin), val));
+        const lv = Math.log10(clamped);
+        const ratio = (logMax - lv) / Math.max(1, logMax - logMin);
+        return padTop + ratio * plotH;
+      };
+
+      // 가로 그리드 라인 및 로그 눈금 라벨
+      ctx.font = '11px Inter, "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      const stepExp = (logMax - logMin) > 10 ? 2 : 1;
+      for (let exp = logMax; exp >= logMin; exp -= stepExp) {
+        const yPx = yToPx(Math.pow(10, exp));
+        ctx.strokeStyle = exp === 0 ? '#cbd5e1' : '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, yPx);
+        ctx.lineTo(padLeft + plotW, yPx);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.fillText(`1e${exp}`, padLeft - 8, yPx);
+      }
+
+      // 세로 그리드 및 X축 반복 눈금
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const xTicks = Math.min(maxIter, 8);
+      for (let t = 0; t < xTicks; t++) {
+        const iterTick = maxIter === 1 ? 1 : Math.round(1 + (t / Math.max(1, xTicks - 1)) * (maxIter - 1));
+        const xPx = xToPx(iterTick);
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(xPx, padTop);
+        ctx.lineTo(xPx, padTop + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.fillText(String(iterTick), xPx, padTop + plotH + 6);
+      }
+
+      // 축 테두리
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop);
+      ctx.lineTo(padLeft, padTop + plotH);
+      ctx.lineTo(padLeft + plotW, padTop + plotH);
+      ctx.stroke();
+
+      // 축 제목
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 11px Inter, "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Iterations', padLeft + plotW * 0.5, height - 12);
+
+      // 각 기법 곡선 및 마커 그리기
+      const hitTargets = [];
+
+      seriesList.forEach((s) => {
+        if (!s.pts.length) return;
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash(s.dash);
+        ctx.beginPath();
+
+        s.pts.forEach((pt, idx) => {
+          const px = xToPx(pt.iter);
+          const py = yToPx(pt.val);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+          hitTargets.push({
+            px,
+            py,
+            method: s.name,
+            iter: pt.iter,
+            val: pt.val,
+            yLabel,
+            color: s.color
+          });
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 마커 그리기
+        s.pts.forEach((pt) => {
+          const px = xToPx(pt.iter);
+          const py = yToPx(pt.val);
+          ctx.fillStyle = s.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.2;
+
+          if (s.marker === 'circle') {
+            ctx.beginPath();
+            ctx.arc(px, py, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (s.marker === 'square') {
+            ctx.fillRect(px - 3.8, py - 3.8, 7.6, 7.6);
+            ctx.strokeRect(px - 3.8, py - 3.8, 7.6, 7.6);
+          } else if (s.marker === 'triangle') {
+            ctx.beginPath();
+            ctx.moveTo(px, py - 4.8);
+            ctx.lineTo(px + 4.4, py + 3.6);
+            ctx.lineTo(px - 4.4, py + 3.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(px, py - 4.8);
+            ctx.lineTo(px + 4.5, py);
+            ctx.lineTo(px, py + 4.8);
+            ctx.lineTo(px - 4.5, py);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        });
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      // 범례 갱신
+      if (legendEl) {
+        legendEl.innerHTML = seriesList.map((s) => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+            <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${s.color}"></span>
+            <span>${s.name}</span>
+          </span>
+        `).join('');
+      }
+
+      // 마우스 및 터치 호버 툴팁 바인딩
+      const handleMove = (clientX, clientY) => {
+        const r = canvas.getBoundingClientRect();
+        const mx = clientX - r.left;
+        const my = clientY - r.top;
+
+        let nearest = null;
+        let bestDist = 18;
+        for (let i = 0; i < hitTargets.length; i++) {
+          const t = hitTargets[i];
+          const d = Math.hypot(t.px - mx, t.py - my);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = t;
+          }
+        }
+
+        if (!nearest) {
+          tooltip.classList.add('hidden');
+          return;
+        }
+
+        tooltip.innerHTML = `
+          <div class="font-bold" style="color:#93c5fd">${nearest.method} (iter ${nearest.iter})</div>
+          <div>${nearest.yLabel}: ${nearest.val.toExponential(4)}</div>
+        `;
+        tooltip.classList.remove('hidden');
+
+        const tipW = tooltip.offsetWidth || 150;
+        const tipH = tooltip.offsetHeight || 42;
+        const leftPos = Math.min(Math.max(8, nearest.px + 10), r.width - tipW - 8);
+        const topPos = Math.min(Math.max(8, nearest.py - tipH - 8), r.height - tipH - 8);
+        tooltip.style.left = `${leftPos}px`;
+        tooltip.style.top = `${topPos}px`;
+      };
+
+      canvas.onmousemove = (e) => handleMove(e.clientX, e.clientY);
+      canvas.onmouseleave = () => tooltip.classList.add('hidden');
+      canvas.ontouchmove = (e) => {
+        if (e.touches && e.touches.length > 0) {
+          handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      };
+    }
+
+    // =========================================================================
+    // 6. 유틸리티 (스크롤, 복사, 다운로드, 토스트)
+    // =========================================================================
+    function scrollToSection(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toastMsg');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function copyText(elementId, btnEl) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const text = el.textContent || '';
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다.');
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = '복사됨';
+          setTimeout(() => { btnEl.textContent = orig; }, 1200);
+        }
+      } catch (err) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    function downloadFile(filename, elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const blob = new Blob([el.textContent || ''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${filename} 파일이 저장되었습니다.`);
+    }
+
+    // 초기 실행 및 화면 크기 변경 시 그래프 재렌더링
+    window.addEventListener('DOMContentLoaded', () => {
+      runSimulation();
+    });
+
+    window.addEventListener('resize', () => {
+      if (lastSimResult && lastSimResult.res) {
+        drawConvergenceCharts(lastSimResult.res.methods);
+      }
+    });
+  </script>
+</body>
+</html>
